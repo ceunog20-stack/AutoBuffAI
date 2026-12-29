@@ -1,107 +1,45 @@
+name: Build Geode Mod
 
-#include <Geode/Geode.hpp>
-#include <Geode/modify/EditorUI.hpp>
+on:
+  workflow_dispatch:
+  push:
 
-using namespace geode::prelude;
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Windows
+            os: windows-latest
+          - name: Android32
+            os: ubuntu-latest
+            target: Android32
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
+          - name: iOS
+            os: macos-latest
+            target: iOS
 
-class AutoBuffPopup : public geode::Popup<> {
-protected:
-    bool setup() override {
-        this->setTitle("AutoBuffAI");
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
 
-        auto size = m_mainLayer->getContentSize();
+    steps:
+      - uses: actions/checkout@v4
+      - uses: geode-sdk/build-geode-mod@main
+        with:
+          combine: true
+          target: ${{ matrix.config.target }}
 
-        auto info = CCLabelBMFont::create(
-            "Level Improvement Assistant",
-            "goldFont.fnt"
-        );
-        info->setScale(0.45f);
-        info->setPosition({size.width / 2, size.height - 55});
-        m_mainLayer->addChild(info);
-
-        auto style = CCLabelBMFont::create(
-            "Style: Preserve Original",
-            "bigFont.fnt"
-        );
-        style->setScale(0.45f);
-        style->setPosition({size.width / 2, size.height - 95});
-        m_mainLayer->addChild(style);
-
-        auto intensity = CCLabelBMFont::create(
-            "Intensity: 1 / 5",
-            "bigFont.fnt"
-        );
-        intensity->setScale(0.45f);
-        intensity->setPosition({size.width / 2, size.height - 125});
-        m_mainLayer->addChild(intensity);
-
-        auto status = CCLabelBMFont::create(
-            "Analyzer: Under Development",
-            "bigFont.fnt"
-        );
-        status->setScale(0.38f);
-        status->setPosition({size.width / 2, 35});
-        m_mainLayer->addChild(status);
-
-        return true;
-    }
-
-public:
-    static AutoBuffPopup* create() {
-        auto ret = new AutoBuffPopup();
-
-        if (ret->initAnchored(300.f, 190.f)) {
-            ret->autorelease();
-            return ret;
-        }
-
-        delete ret;
-        return nullptr;
-    }
-};
-
-class $modify(AutoBuffEditorUI, EditorUI) {
-    bool init(LevelEditorLayer* editorLayer) {
-        if (!EditorUI::init(editorLayer))
-            return false;
-
-        auto menu = CCMenu::create();
-        menu->setID("autobuffai-menu");
-
-        auto buttonSprite = ButtonSprite::create(
-            "AI",
-            35,
-            true,
-            "goldFont.fnt",
-            "GJ_button_04.png",
-            30.f,
-            0.7f
-        );
-
-        auto button = CCMenuItemSpriteExtra::create(
-            buttonSprite,
-            this,
-            menu_selector(AutoBuffEditorUI::onAutoBuffAI)
-        );
-
-        button->setID("autobuffai-button");
-
-        menu->addChild(button);
-
-        // Temporary position: adjust after checking the editor screen.
-        menu->setPosition({45.f, 45.f});
-
-        this->addChild(menu, 100);
-
-        log::info("AutoBuffAI editor button loaded");
-
-        return true;
-    }
-
-    void onAutoBuffAI(CCObject*) {
-        auto popup = AutoBuffPopup::create();
-
-        if (popup)
-            popup->show();
-    }
-};
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    needs: [build]
+    steps:
+      - uses: geode-sdk/build-geode-mod/combine@main
+        id: combine
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoBuffAI
+          path: ${{ steps.combine.outputs.build-output }}
