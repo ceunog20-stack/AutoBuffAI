@@ -1,4 +1,3 @@
-
 #include "AutoBuffPopup.hpp"
 #include "../analysis/Analyzer.hpp"
 #include "../settings/Settings.hpp"
@@ -11,6 +10,34 @@ namespace {
         "Add New Patterns",
         "Reimagine"
     };
+
+    std::string makeAnalysisReport(
+        const AutoBuffAnalyzer::AnalysisResult& result,
+        bool includeSuggestions
+    ) {
+        std::string report =
+            "Objects: " + std::to_string(result.objectCount) +
+            "\nHorizontal span: " + std::to_string(
+                static_cast<int>(result.horizontalSpan)
+            ) +
+            "\nVertical span: " + std::to_string(
+                static_cast<int>(result.verticalSpan)
+            ) +
+            "\nAverage X gap: " + std::to_string(
+                static_cast<int>(result.averageHorizontalGap)
+            ) +
+            "\n\n" + result.summary;
+
+        if (includeSuggestions) {
+            report += "\n\nSuggestions:";
+            for (auto const& suggestion : result.suggestions) {
+                report += "\n- " + suggestion;
+            }
+        }
+
+        report += "\n\nNo level objects were changed.";
+        return report;
+    }
 }
 
 AutoBuffPopup* AutoBuffPopup::create(LevelEditorLayer* editor) {
@@ -26,7 +53,7 @@ AutoBuffPopup* AutoBuffPopup::create(LevelEditorLayer* editor) {
 }
 
 bool AutoBuffPopup::init(LevelEditorLayer* editor) {
-    if (!Popup::init(360.f, 240.f))
+    if (!Popup<>::init(360.f, 240.f))
         return false;
 
     m_editor = editor;
@@ -45,10 +72,7 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     });
     m_mainLayer->addChild(heading);
 
-    m_styleLabel = CCLabelBMFont::create(
-        "",
-        "bigFont.fnt"
-    );
+    m_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
     m_styleLabel->setScale(0.48f);
     m_styleLabel->setPosition({
         size.width / 2.f,
@@ -56,10 +80,7 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     });
     m_mainLayer->addChild(m_styleLabel);
 
-    m_intensityLabel = CCLabelBMFont::create(
-        "",
-        "bigFont.fnt"
-    );
+    m_intensityLabel = CCLabelBMFont::create("", "bigFont.fnt");
     m_intensityLabel->setScale(0.48f);
     m_intensityLabel->setPosition({
         size.width / 2.f,
@@ -86,35 +107,41 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
 
     menu->addChild(styleButton);
     menu->addChild(intensityButton);
-
     menu->setPosition({
         size.width / 2.f,
         size.height - 150.f
     });
-
     m_mainLayer->addChild(menu);
 
-    auto analyzeMenu = CCMenu::create();
+    auto actionMenu = CCMenu::create();
 
     auto analyzeButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Analyze Level"),
+        ButtonSprite::create("Analyze"),
         this,
         menu_selector(AutoBuffPopup::onAnalyze)
     );
 
-    analyzeMenu->addChild(analyzeButton);
-    analyzeMenu->setPosition({
+    auto generateButton = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Suggestions"),
+        this,
+        menu_selector(AutoBuffPopup::onGenerate)
+    );
+
+    analyzeButton->setPosition({-76.f, 0.f});
+    generateButton->setPosition({76.f, 0.f});
+    actionMenu->addChild(analyzeButton);
+    actionMenu->addChild(generateButton);
+    actionMenu->setPosition({
         size.width / 2.f,
         45.f
     });
-
-    m_mainLayer->addChild(analyzeMenu);
+    m_mainLayer->addChild(actionMenu);
 
     auto note = CCLabelBMFont::create(
-        "Analysis does not modify your level.",
+        "Suggestions are estimates; nothing is changed yet.",
         "chatFont.fnt"
     );
-    note->setScale(0.36f);
+    note->setScale(0.34f);
     note->setPosition({
         size.width / 2.f,
         17.f
@@ -122,7 +149,6 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     m_mainLayer->addChild(note);
 
     this->updateLabels();
-
     return true;
 }
 
@@ -166,17 +192,35 @@ void AutoBuffPopup::onAnalyze(CCObject*) {
     }
 
     auto result = AutoBuffAnalyzer::analyze(
-        m_editor->m_objects
+        m_editor->m_objects,
+        AutoBuffSettings::getIntensity()
     );
-
-    std::string report =
-        "Objects: " + std::to_string(result.objectCount) +
-        "\n\n" + result.summary +
-        "\n\nNo objects were changed.";
 
     FLAlertLayer::create(
         "AutoBuffAI Analysis",
-        report,
+        makeAnalysisReport(result, false),
+        "OK"
+    )->show();
+}
+
+void AutoBuffPopup::onGenerate(CCObject*) {
+    if (!m_editor || !m_editor->m_objects) {
+        FLAlertLayer::create(
+            "AutoBuffAI",
+            "Editor data unavailable.",
+            "OK"
+        )->show();
+        return;
+    }
+
+    auto result = AutoBuffAnalyzer::analyze(
+        m_editor->m_objects,
+        AutoBuffSettings::getIntensity()
+    );
+
+    FLAlertLayer::create(
+        "AutoBuffAI Suggestions",
+        makeAnalysisReport(result, true),
         "OK"
     )->show();
 }
