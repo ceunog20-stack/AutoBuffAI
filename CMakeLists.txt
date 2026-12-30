@@ -1,3 +1,4 @@
+
 cmake_minimum_required(VERSION 3.21)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -14,6 +15,9 @@ project(AutoBuffAI VERSION 0.1.0)
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/ui/AutoBuffPopup.cpp
+    src/analysis/Analyzer.cpp
+    src/settings/Settings.cpp
 )
 
 if (NOT DEFINED ENV{GEODE_SDK})
