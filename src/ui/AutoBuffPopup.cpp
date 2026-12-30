@@ -112,20 +112,6 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     analysisMenu->setPosition({size.width / 2.f, size.height - 176.f});
     m_mainLayer->addChild(analysisMenu);
 
-    m_spacingLabel = CCLabelBMFont::create("", "bigFont.fnt");
-    m_spacingLabel->setScale(0.44f);
-    m_spacingLabel->setPosition({size.width / 2.f, 92.f});
-    m_mainLayer->addChild(m_spacingLabel);
-
-    auto spacingMenu = CCMenu::create();
-    auto toggleButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Toggle Add Spikes"), this,
-        menu_selector(AutoBuffPopup::onToggleSpacing)
-    );
-    spacingMenu->addChild(toggleButton);
-    spacingMenu->setPosition({size.width / 2.f, 68.f});
-    m_mainLayer->addChild(spacingMenu);
-
     auto editMenu = CCMenu::create();
     auto previewButton = CCMenuItemSpriteExtra::create(
         ButtonSprite::create("Preview"), this,
@@ -149,7 +135,7 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     m_mainLayer->addChild(editMenu);
 
     auto note = CCLabelBMFont::create(
-        "Preview adds new spikes between existing spike gaps. Restore removes generated spikes.",
+        "Preview generates obstacle changes. Restore removes generated spikes.",
         "chatFont.fnt"
     );
     note->setScale(0.31f);
@@ -172,10 +158,6 @@ void AutoBuffPopup::updateLabels() {
     );
     m_intensityLabel->setString(
         (std::string("Intensity: ") + std::to_string(intensity) + " / 5").c_str()
-    );
-    m_spacingLabel->setString(
-        m_spacingEnabled ? "Selected modification: Add Spikes [ON]"
-                         : "Selected modification: Add Spikes [OFF]"
     );
 }
 
@@ -219,17 +201,7 @@ void AutoBuffPopup::onGenerate(CCObject*) {
     )->show();
 }
 
-void AutoBuffPopup::onToggleSpacing(CCObject*) {
-    m_spacingEnabled = !m_spacingEnabled;
-    this->updateLabels();
-}
-
 void AutoBuffPopup::onPreview(CCObject*) {
-    if (!m_spacingEnabled) {
-        showEditorError("Enable Obstacle Buff first.");
-        return;
-    }
-
     if (!AutoBuffEditor::previewObstacleBuff(m_editor, AutoBuffSettings::getIntensity())) {
         showEditorError("No suitable gaps found. This version adds upright spikes only between separated upright spikes.");
         return;
