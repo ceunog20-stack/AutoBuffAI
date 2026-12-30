@@ -1,0 +1,21 @@
+
+#pragma once
+
+#include <Geode/Geode.hpp>
+#include <Geode/binding/LevelEditorLayer.hpp>
+
+class AutoBuffPopup : public geode::Popup {
+protected:
+    LevelEditorLayer* m_editor = nullptr;
+    cocos2d::CCLabelBMFont* m_styleLabel = nullptr;
+    cocos2d::CCLabelBMFont* m_intensityLabel = nullptr;
+
+    bool init(LevelEditorLayer* editor);
+
+    void onStyle(cocos2d::CCObject*);
+    void onIntensity(cocos2d::CCObject*);
+    void onAnalyze(cocos2d::CCObject*);
+
+public:
+    static AutoBuffPopup* create(LevelEditorLayer* editor);
+};
