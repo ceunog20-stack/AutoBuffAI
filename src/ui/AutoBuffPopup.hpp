@@ -6,6 +6,7 @@
 
 class AutoBuffPopup : public geode::Popup {
 protected:
+    void updateLabels();
     LevelEditorLayer* m_editor = nullptr;
     cocos2d::CCLabelBMFont* m_styleLabel = nullptr;
     cocos2d::CCLabelBMFont* m_intensityLabel = nullptr;
