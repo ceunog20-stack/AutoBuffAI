@@ -2,8 +2,6 @@
 
 #include <Geode/binding/GameObject.hpp>
 #include <algorithm>
-#include <cmath>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -19,6 +17,17 @@ namespace {
     };
 
     EditorBackup g_backup;
+
+    bool isStillInEditor(LevelEditorLayer* editor, GameObject* target) {
+        if (!editor || !editor->m_objects || !target)
+            return false;
+
+        for (unsigned int i = 0; i < editor->m_objects->count(); ++i) {
+            if (editor->m_objects->objectAtIndex(i) == target)
+                return true;
+        }
+        return false;
+    }
 
     bool captureOriginal(LevelEditorLayer* editor) {
         if (!editor || !editor->m_objects)
@@ -36,10 +45,7 @@ namespace {
             if (!object)
                 continue;
 
-            g_backup.positions.push_back({
-                object,
-                object->getPosition()
-            });
+            g_backup.positions.push_back({object, object->getPosition()});
         }
 
         return !g_backup.positions.empty();
@@ -49,8 +55,10 @@ namespace {
         if (!editor || g_backup.editor != editor || g_backup.positions.empty())
             return false;
 
+        // Check membership before dereferencing saved pointers: the user may
+        // have deleted objects after making the backup.
         for (auto const& saved : g_backup.positions) {
-            if (saved.object)
+            if (isStillInEditor(editor, saved.object))
                 saved.object->setPosition(saved.position);
         }
 
@@ -84,7 +92,7 @@ namespace AutoBuffEditor {
         ordered.reserve(g_backup.positions.size());
 
         for (auto const& saved : g_backup.positions) {
-            if (!saved.object)
+            if (!isStillInEditor(editor, saved.object))
                 continue;
 
             ordered.push_back({
@@ -131,7 +139,7 @@ namespace AutoBuffEditor {
         if (!editor || g_backup.editor != editor || !g_backup.previewActive)
             return false;
 
-        // Keep the original backup so the user can still restore the level.
+        // Keep the original backup so Restore remains available.
         g_backup.previewActive = false;
         return true;
     }
