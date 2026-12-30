@@ -1,5 +1,6 @@
 #include "AutoBuffPopup.hpp"
 #include "../analysis/Analyzer.hpp"
+#include "../editor/EditorModifier.hpp"
 #include "../settings/Settings.hpp"
 
 using namespace geode::prelude;
@@ -30,13 +31,16 @@ namespace {
 
         if (includeSuggestions) {
             report += "\n\nSuggestions:";
-            for (auto const& suggestion : result.suggestions) {
+            for (auto const& suggestion : result.suggestions)
                 report += "\n- " + suggestion;
-            }
         }
 
-        report += "\n\nNo level objects were changed.";
+        report += "\n\nThe spacing preview can be restored at any time while this editor remains open.";
         return report;
+    }
+
+    void showEditorError(const char* message) {
+        FLAlertLayer::create("AutoBuffAI", message, "OK")->show();
     }
 }
 
@@ -53,7 +57,7 @@ AutoBuffPopup* AutoBuffPopup::create(LevelEditorLayer* editor) {
 }
 
 bool AutoBuffPopup::init(LevelEditorLayer* editor) {
-    if (!Popup<>::init(360.f, 240.f))
+    if (!Popup::init(400.f, 300.f))
         return false;
 
     m_editor = editor;
@@ -61,91 +65,95 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
 
     auto size = m_mainLayer->getContentSize();
 
-    auto heading = CCLabelBMFont::create(
-        "LEVEL IMPROVEMENT SYSTEM",
-        "goldFont.fnt"
-    );
+    auto heading = CCLabelBMFont::create("LEVEL IMPROVEMENT SYSTEM", "goldFont.fnt");
     heading->setScale(0.42f);
-    heading->setPosition({
-        size.width / 2.f,
-        size.height - 42.f
-    });
+    heading->setPosition({size.width / 2.f, size.height - 38.f});
     m_mainLayer->addChild(heading);
 
     m_styleLabel = CCLabelBMFont::create("", "bigFont.fnt");
-    m_styleLabel->setScale(0.48f);
-    m_styleLabel->setPosition({
-        size.width / 2.f,
-        size.height - 83.f
-    });
+    m_styleLabel->setScale(0.46f);
+    m_styleLabel->setPosition({size.width / 2.f, size.height - 72.f});
     m_mainLayer->addChild(m_styleLabel);
 
     m_intensityLabel = CCLabelBMFont::create("", "bigFont.fnt");
-    m_intensityLabel->setScale(0.48f);
-    m_intensityLabel->setPosition({
-        size.width / 2.f,
-        size.height - 108.f
-    });
+    m_intensityLabel->setScale(0.46f);
+    m_intensityLabel->setPosition({size.width / 2.f, size.height - 96.f});
     m_mainLayer->addChild(m_intensityLabel);
 
-    auto menu = CCMenu::create();
-
+    auto settingsMenu = CCMenu::create();
     auto styleButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Change Style"),
-        this,
+        ButtonSprite::create("Change Style"), this,
         menu_selector(AutoBuffPopup::onStyle)
     );
-
     auto intensityButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Intensity"),
-        this,
+        ButtonSprite::create("Intensity"), this,
         menu_selector(AutoBuffPopup::onIntensity)
     );
-
     styleButton->setPosition({-82.f, 0.f});
     intensityButton->setPosition({82.f, 0.f});
+    settingsMenu->addChild(styleButton);
+    settingsMenu->addChild(intensityButton);
+    settingsMenu->setPosition({size.width / 2.f, size.height - 130.f});
+    m_mainLayer->addChild(settingsMenu);
 
-    menu->addChild(styleButton);
-    menu->addChild(intensityButton);
-    menu->setPosition({
-        size.width / 2.f,
-        size.height - 150.f
-    });
-    m_mainLayer->addChild(menu);
-
-    auto actionMenu = CCMenu::create();
-
+    auto analysisMenu = CCMenu::create();
     auto analyzeButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Analyze"),
-        this,
+        ButtonSprite::create("Analyze"), this,
         menu_selector(AutoBuffPopup::onAnalyze)
     );
-
     auto generateButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Suggestions"),
-        this,
+        ButtonSprite::create("Suggestions"), this,
         menu_selector(AutoBuffPopup::onGenerate)
     );
-
     analyzeButton->setPosition({-76.f, 0.f});
     generateButton->setPosition({76.f, 0.f});
-    actionMenu->addChild(analyzeButton);
-    actionMenu->addChild(generateButton);
-    actionMenu->setPosition({
-        size.width / 2.f,
-        45.f
-    });
-    m_mainLayer->addChild(actionMenu);
+    analysisMenu->addChild(analyzeButton);
+    analysisMenu->addChild(generateButton);
+    analysisMenu->setPosition({size.width / 2.f, size.height - 176.f});
+    m_mainLayer->addChild(analysisMenu);
+
+    m_spacingLabel = CCLabelBMFont::create("", "bigFont.fnt");
+    m_spacingLabel->setScale(0.44f);
+    m_spacingLabel->setPosition({size.width / 2.f, 92.f});
+    m_mainLayer->addChild(m_spacingLabel);
+
+    auto spacingMenu = CCMenu::create();
+    auto toggleButton = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Toggle Spacing Buff"), this,
+        menu_selector(AutoBuffPopup::onToggleSpacing)
+    );
+    spacingMenu->addChild(toggleButton);
+    spacingMenu->setPosition({size.width / 2.f, 68.f});
+    m_mainLayer->addChild(spacingMenu);
+
+    auto editMenu = CCMenu::create();
+    auto previewButton = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Preview"), this,
+        menu_selector(AutoBuffPopup::onPreview)
+    );
+    auto applyButton = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Apply"), this,
+        menu_selector(AutoBuffPopup::onApply)
+    );
+    auto restoreButton = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Restore"), this,
+        menu_selector(AutoBuffPopup::onRestore)
+    );
+    previewButton->setPosition({-112.f, 0.f});
+    applyButton->setPosition({0.f, 0.f});
+    restoreButton->setPosition({112.f, 0.f});
+    editMenu->addChild(previewButton);
+    editMenu->addChild(applyButton);
+    editMenu->addChild(restoreButton);
+    editMenu->setPosition({size.width / 2.f, 30.f});
+    m_mainLayer->addChild(editMenu);
 
     auto note = CCLabelBMFont::create(
-        "Suggestions are estimates; nothing is changed yet.",
+        "Preview saves positions first. Restore returns to that backup.",
         "chatFont.fnt"
     );
-    note->setScale(0.34f);
-    note->setPosition({
-        size.width / 2.f,
-        17.f
-    });
+    note->setScale(0.31f);
+    note->setPosition({size.width / 2.f, 9.f});
     m_mainLayer->addChild(note);
 
     this->updateLabels();
@@ -162,10 +170,12 @@ void AutoBuffPopup::updateLabels() {
     m_styleLabel->setString(
         (std::string("Style: ") + STYLES[style]).c_str()
     );
-
     m_intensityLabel->setString(
-        (std::string("Intensity: ") +
-        std::to_string(intensity) + " / 5").c_str()
+        (std::string("Intensity: ") + std::to_string(intensity) + " / 5").c_str()
+    );
+    m_spacingLabel->setString(
+        m_spacingEnabled ? "Selected modification: Spacing Buff [ON]"
+                         : "Selected modification: Spacing Buff [OFF]"
     );
 }
 
@@ -183,44 +193,65 @@ void AutoBuffPopup::onIntensity(CCObject*) {
 
 void AutoBuffPopup::onAnalyze(CCObject*) {
     if (!m_editor || !m_editor->m_objects) {
-        FLAlertLayer::create(
-            "AutoBuffAI",
-            "Editor data unavailable.",
-            "OK"
-        )->show();
+        showEditorError("Editor data unavailable.");
         return;
     }
 
     auto result = AutoBuffAnalyzer::analyze(
-        m_editor->m_objects,
-        AutoBuffSettings::getIntensity()
+        m_editor->m_objects, AutoBuffSettings::getIntensity()
     );
-
     FLAlertLayer::create(
-        "AutoBuffAI Analysis",
-        makeAnalysisReport(result, false),
-        "OK"
+        "AutoBuffAI Analysis", makeAnalysisReport(result, false), "OK"
     )->show();
 }
 
 void AutoBuffPopup::onGenerate(CCObject*) {
     if (!m_editor || !m_editor->m_objects) {
-        FLAlertLayer::create(
-            "AutoBuffAI",
-            "Editor data unavailable.",
-            "OK"
-        )->show();
+        showEditorError("Editor data unavailable.");
         return;
     }
 
     auto result = AutoBuffAnalyzer::analyze(
-        m_editor->m_objects,
-        AutoBuffSettings::getIntensity()
+        m_editor->m_objects, AutoBuffSettings::getIntensity()
     );
-
     FLAlertLayer::create(
-        "AutoBuffAI Suggestions",
-        makeAnalysisReport(result, true),
-        "OK"
+        "AutoBuffAI Suggestions", makeAnalysisReport(result, true), "OK"
     )->show();
+}
+
+void AutoBuffPopup::onToggleSpacing(CCObject*) {
+    m_spacingEnabled = !m_spacingEnabled;
+    this->updateLabels();
+}
+
+void AutoBuffPopup::onPreview(CCObject*) {
+    if (!m_spacingEnabled) {
+        showEditorError("Enable Spacing Buff first.");
+        return;
+    }
+
+    if (!AutoBuffEditor::previewSpacingBuff(m_editor, AutoBuffSettings::getIntensity())) {
+        showEditorError("Could not create a spacing preview. Check that the level has enough objects.");
+        return;
+    }
+
+    showEditorError("Spacing preview applied. Use Apply to keep it, or Restore to return to the backup.");
+}
+
+void AutoBuffPopup::onApply(CCObject*) {
+    if (!AutoBuffEditor::applyPreview(m_editor)) {
+        showEditorError("There is no active preview to apply.");
+        return;
+    }
+
+    showEditorError("Preview applied. The original backup is still available with Restore.");
+}
+
+void AutoBuffPopup::onRestore(CCObject*) {
+    if (!AutoBuffEditor::restoreBackup(m_editor)) {
+        showEditorError("No backup is available for this editor.");
+        return;
+    }
+
+    showEditorError("The saved object positions have been restored.");
 }

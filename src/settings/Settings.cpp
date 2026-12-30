@@ -1,11 +1,9 @@
-
 #include <Geode/Geode.hpp>
 #include "Settings.hpp"
 
 using namespace geode::prelude;
 
 namespace AutoBuffSettings {
-
     int getStyle() {
         return Mod::get()->getSavedValue<int>("style", 0);
     }
@@ -21,6 +19,4 @@ namespace AutoBuffSettings {
     void setIntensity(int value) {
         Mod::get()->setSavedValue<int>("intensity", value);
     }
-
 }
- 
