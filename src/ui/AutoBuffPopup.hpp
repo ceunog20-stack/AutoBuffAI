@@ -3,7 +3,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/LevelEditorLayer.hpp>
 
-class AutoBuffPopup : public geode::Popup<> {
+class AutoBuffPopup : public geode::Popup {
 protected:
     void updateLabels();
     LevelEditorLayer* m_editor = nullptr;
