@@ -35,7 +35,7 @@ namespace {
                 report += "\n- " + suggestion;
         }
 
-        report += "\n\nThe spacing preview can be restored at any time while this editor remains open.";
+        report += "\n\nThe obstacle preview can be restored at any time while this editor remains open.";
         return report;
     }
 
@@ -119,7 +119,7 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
 
     auto spacingMenu = CCMenu::create();
     auto toggleButton = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("Toggle Spacing Buff"), this,
+        ButtonSprite::create("Toggle Add Spikes"), this,
         menu_selector(AutoBuffPopup::onToggleSpacing)
     );
     spacingMenu->addChild(toggleButton);
@@ -149,7 +149,7 @@ bool AutoBuffPopup::init(LevelEditorLayer* editor) {
     m_mainLayer->addChild(editMenu);
 
     auto note = CCLabelBMFont::create(
-        "Preview saves positions first. Restore returns to that backup.",
+        "Preview adds new spikes between existing spike gaps. Restore removes generated spikes.",
         "chatFont.fnt"
     );
     note->setScale(0.31f);
@@ -174,8 +174,8 @@ void AutoBuffPopup::updateLabels() {
         (std::string("Intensity: ") + std::to_string(intensity) + " / 5").c_str()
     );
     m_spacingLabel->setString(
-        m_spacingEnabled ? "Selected modification: Spacing Buff [ON]"
-                         : "Selected modification: Spacing Buff [OFF]"
+        m_spacingEnabled ? "Selected modification: Add Spikes [ON]"
+                         : "Selected modification: Add Spikes [OFF]"
     );
 }
 
@@ -226,12 +226,12 @@ void AutoBuffPopup::onToggleSpacing(CCObject*) {
 
 void AutoBuffPopup::onPreview(CCObject*) {
     if (!m_spacingEnabled) {
-        showEditorError("Enable Spacing Buff first.");
+        showEditorError("Enable Obstacle Buff first.");
         return;
     }
 
-    if (!AutoBuffEditor::previewSpacingBuff(m_editor, AutoBuffSettings::getIntensity())) {
-        showEditorError("Could not create a spacing preview. Check that the level has enough objects.");
+    if (!AutoBuffEditor::previewObstacleBuff(m_editor, AutoBuffSettings::getIntensity())) {
+        showEditorError("Could not create a obstacle preview. Check that the level has enough objects.");
         return;
     }
 
@@ -244,7 +244,7 @@ void AutoBuffPopup::onApply(CCObject*) {
         return;
     }
 
-    showEditorError("Preview applied. The original backup is still available with Restore.");
+    showEditorError("Buff applied. Restore removes the generated spikes.");
 }
 
 void AutoBuffPopup::onRestore(CCObject*) {
@@ -253,5 +253,5 @@ void AutoBuffPopup::onRestore(CCObject*) {
         return;
     }
 
-    showEditorError("The saved object positions have been restored.");
+    showEditorError("Generated spikes have been removed.");
 }
