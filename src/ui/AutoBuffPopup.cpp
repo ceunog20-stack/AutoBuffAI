@@ -57,7 +57,7 @@ AutoBuffPopup* AutoBuffPopup::create(LevelEditorLayer* editor) {
 }
 
 bool AutoBuffPopup::init(LevelEditorLayer* editor) {
-    if (!Popup<>::init(400.f, 300.f))
+    if (!Popup::init(400.f, 300.f))
         return false;
 
     m_editor = editor;
