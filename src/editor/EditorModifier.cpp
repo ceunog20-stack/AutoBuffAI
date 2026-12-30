@@ -2,17 +2,15 @@
 
 #include <Geode/binding/GameObject.hpp>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace {
-    struct SavedPosition {
-        GameObject* object = nullptr;
-        cocos2d::CCPoint position = {};
-    };
+    constexpr int SPIKE_OBJECT_ID = 8;
 
     struct EditorBackup {
         LevelEditorLayer* editor = nullptr;
-        std::vector<SavedPosition> positions;
+        std::vector<GameObject*> generatedObjects;
         bool previewActive = false;
     };
 
@@ -29,135 +27,166 @@ namespace {
         return false;
     }
 
-    bool captureOriginal(LevelEditorLayer* editor) {
-        if (!editor || !editor->m_objects)
-            return false;
+    void removeGenerated(LevelEditorLayer* editor) {
+        if (!editor || g_backup.editor != editor)
+            return;
 
-        g_backup.positions.clear();
-        g_backup.editor = editor;
+        // removeObject updates the editor's object bookkeeping as well as
+        // removing the sprite from the editor scene.
+        for (auto object : g_backup.generatedObjects) {
+            if (isStillInEditor(editor, object))
+                editor->removeObject(object, true);
+        }
+
+        g_backup.generatedObjects.clear();
         g_backup.previewActive = false;
+    }
 
-        auto objects = editor->m_objects;
-        g_backup.positions.reserve(objects->count());
-
-        for (unsigned int i = 0; i < objects->count(); ++i) {
-            auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+    bool isPositionOccupied(
+        LevelEditorLayer* editor,
+        cocos2d::CCPoint candidate
+    ) {
+        for (unsigned int i = 0; i < editor->m_objects->count(); ++i) {
+            auto object = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
             if (!object)
                 continue;
 
-            g_backup.positions.push_back({object, object->getPosition()});
+            auto position = object->getPosition();
+            if (std::abs(position.x - candidate.x) < 27.f &&
+                std::abs(position.y - candidate.y) < 27.f) {
+                return true;
+            }
         }
-
-        return !g_backup.positions.empty();
-    }
-
-    bool restoreOriginalPositions(LevelEditorLayer* editor) {
-        if (!editor || g_backup.editor != editor || g_backup.positions.empty())
-            return false;
-
-        // Check membership before dereferencing saved pointers: the user may
-        // have deleted objects after making the backup.
-        for (auto const& saved : g_backup.positions) {
-            if (isStillInEditor(editor, saved.object))
-                saved.object->setPosition(saved.position);
-        }
-
-        g_backup.previewActive = false;
-        return true;
+        return false;
     }
 }
 
 namespace AutoBuffEditor {
-    bool previewSpacingBuff(LevelEditorLayer* editor, int intensity) {
+    bool previewObstacleBuff(LevelEditorLayer* editor, int intensity) {
         if (!editor || !editor->m_objects || editor->m_objects->count() == 0)
             return false;
 
-        if (g_backup.editor != editor || g_backup.positions.empty()) {
-            if (!captureOriginal(editor))
-                return false;
+        if (g_backup.editor && g_backup.editor != editor) {
+            g_backup.generatedObjects.clear();
+            g_backup.editor = nullptr;
+            g_backup.previewActive = false;
         }
-        else if (!restoreOriginalPositions(editor)) {
-            return false;
-        }
+
+        if (g_backup.editor == editor)
+            removeGenerated(editor);
+        else
+            g_backup.editor = editor;
 
         intensity = std::clamp(intensity, 1, 5);
 
-        struct OrderedObject {
-            GameObject* object;
-            float originalX;
-            float originalY;
+        struct SpikePoint {
+            float x;
+            float y;
         };
 
-        std::vector<OrderedObject> ordered;
-        ordered.reserve(g_backup.positions.size());
+        std::vector<SpikePoint> spikes;
+        spikes.reserve(editor->m_objects->count());
 
-        for (auto const& saved : g_backup.positions) {
-            if (!isStillInEditor(editor, saved.object))
+        for (unsigned int i = 0; i < editor->m_objects->count(); ++i) {
+            auto object = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
+            if (!object || object->m_objectID != SPIKE_OBJECT_ID)
                 continue;
 
-            ordered.push_back({
-                saved.object,
-                saved.position.x,
-                saved.position.y
-            });
+            // Only extend ordinary, upright spike runs. Rotated spikes and
+            // other obstacle types are deliberately left untouched.
+            if (std::abs(object->getRotation()) > 0.1f)
+                continue;
+
+            auto position = object->getPosition();
+            spikes.push_back({position.x, position.y});
         }
 
-        std::sort(
-            ordered.begin(),
-            ordered.end(),
-            [](auto const& a, auto const& b) {
-                return a.originalX < b.originalX;
-            }
-        );
-
-        if (ordered.size() < 2)
+        if (spikes.size() < 2)
             return false;
 
-        const float targetGap = 100.f - (intensity * 8.f);
-        const float maxShiftPerGap = 4.f + (intensity * 3.f);
-        float accumulatedShift = 0.f;
+        std::sort(spikes.begin(), spikes.end(), [](auto const& a, auto const& b) {
+            return a.x < b.x;
+        });
 
-        for (size_t i = 1; i < ordered.size(); ++i) {
-            const float gap = ordered[i].originalX - ordered[i - 1].originalX;
+        const float minimumGap = 180.f - (intensity * 18.f);
+        std::vector<cocos2d::CCPoint> candidates;
 
-            if (gap > targetGap) {
-                const float excess = gap - targetGap;
-                accumulatedShift += std::min(excess * 0.12f, maxShiftPerGap);
+        for (size_t i = 1; i < spikes.size(); ++i) {
+            auto const& left = spikes[i - 1];
+            auto const& right = spikes[i];
+
+            if (std::abs(left.y - right.y) > 15.f)
+                continue;
+
+            const float gap = right.x - left.x;
+            if (gap < minimumGap)
+                continue;
+
+            int additions = 1;
+            if (intensity >= 3 && gap >= 270.f)
+                additions = 2;
+            if (intensity >= 4 && gap >= 390.f)
+                additions = 3;
+
+            for (int n = 1; n <= additions; ++n) {
+                const float fraction =
+                    static_cast<float>(n) / static_cast<float>(additions + 1);
+                const float rawX = left.x + gap * fraction;
+                const float snappedX = std::round(rawX / 30.f) * 30.f;
+                cocos2d::CCPoint candidate(snappedX, left.y);
+
+                if (!isPositionOccupied(editor, candidate))
+                    candidates.push_back(candidate);
             }
-
-            ordered[i].object->setPosition({
-                ordered[i].originalX - accumulatedShift,
-                ordered[i].originalY
-            });
         }
+
+        if (candidates.empty())
+            return false;
+
+        for (auto const& position : candidates) {
+            // Object ID 8 is the standard upright spike. The editor's own
+            // creation routine registers it in the level and its object list.
+            auto spike = editor->createObject(SPIKE_OBJECT_ID, position, false);
+            if (spike)
+                g_backup.generatedObjects.push_back(spike);
+        }
+
+        if (g_backup.generatedObjects.empty())
+            return false;
 
         g_backup.previewActive = true;
         return true;
     }
 
     bool applyPreview(LevelEditorLayer* editor) {
-        if (!editor || g_backup.editor != editor || !g_backup.previewActive)
+        if (!editor || g_backup.editor != editor ||
+            !g_backup.previewActive || g_backup.generatedObjects.empty()) {
             return false;
+        }
 
-        // Keep the original backup so Restore remains available.
+        // Keep the generated-object list so Restore can remove this buff later.
         g_backup.previewActive = false;
         return true;
     }
 
     bool restoreBackup(LevelEditorLayer* editor) {
-        if (!restoreOriginalPositions(editor))
+        if (!editor || g_backup.editor != editor ||
+            g_backup.generatedObjects.empty()) {
             return false;
+        }
 
-        g_backup.positions.clear();
+        removeGenerated(editor);
         g_backup.editor = nullptr;
         return true;
     }
 
     bool hasBackup(LevelEditorLayer* editor) {
-        return editor && g_backup.editor == editor && !g_backup.positions.empty();
+        return editor && g_backup.editor == editor &&
+            !g_backup.generatedObjects.empty();
     }
 
     bool hasPreview(LevelEditorLayer* editor) {
-        return editor && g_backup.editor == editor && g_backup.previewActive;
+        return editor && g_backup.editor == editor &&
+            g_backup.previewActive;
     }
 }
