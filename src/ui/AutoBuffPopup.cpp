@@ -35,7 +35,7 @@ namespace {
                 report += "\n- " + suggestion;
         }
 
-        report += "\n\nThe obstacle preview can be restored at any time while this editor remains open.";
+        report += "\n\nGenerated spikes can be removed with Restore while this editor remains open.";
         return report;
     }
 
@@ -231,11 +231,11 @@ void AutoBuffPopup::onPreview(CCObject*) {
     }
 
     if (!AutoBuffEditor::previewObstacleBuff(m_editor, AutoBuffSettings::getIntensity())) {
-        showEditorError("Could not create a obstacle preview. Check that the level has enough objects.");
+        showEditorError("No suitable gaps found. This version adds upright spikes only between separated upright spikes.");
         return;
     }
 
-    showEditorError("Spacing preview applied. Use Apply to keep it, or Restore to return to the backup.");
+    showEditorError("Obstacle preview generated. Use Apply to keep it, or Restore to remove the generated spikes.");
 }
 
 void AutoBuffPopup::onApply(CCObject*) {
